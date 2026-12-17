@@ -44,19 +44,21 @@ function MarkdownTextImpl({ text, color, fontSize, mutedColor, codePalette, toke
     // Breathing room: paragraphs and headings previously collided, which read as
     // a wall. Tints derive from the text color so they adapt light/dark.
     paragraph: { fontSize, color, lineHeight: 26 * scale, marginBottom: 10 * scale },
-    h1: { fontSize: 24 * scale, fontWeight: '700', color, marginTop: 16 * scale, marginBottom: 6 * scale },
-    h2: { fontSize: 18 * scale, fontWeight: '700', color, marginTop: 14 * scale, marginBottom: 6 * scale },
-    h3: { fontSize: 16 * scale, fontWeight: '700', color, marginTop: 12 * scale, marginBottom: 4 * scale },
-    h4: { fontSize: 15 * scale, fontWeight: '700', color, marginTop: 12 * scale, marginBottom: 4 * scale },
+    // Top-level headings carry the accent so structure reads at a glance; minor
+    // headings stay in text color to preserve hierarchy. Margins tightened a touch.
+    h1: { fontSize: 24 * scale, fontWeight: '700', color: tokenColor, marginTop: 14 * scale, marginBottom: 6 * scale },
+    h2: { fontSize: 18 * scale, fontWeight: '700', color: tokenColor, marginTop: 12 * scale, marginBottom: 6 * scale },
+    h3: { fontSize: 16 * scale, fontWeight: '700', color, marginTop: 10 * scale, marginBottom: 4 * scale },
+    h4: { fontSize: 15 * scale, fontWeight: '700', color, marginTop: 10 * scale, marginBottom: 4 * scale },
     h5: { fontSize: 14 * scale, fontWeight: '700', color, marginTop: 10 * scale, marginBottom: 4 * scale },
     h6: { fontSize: 13 * scale, fontWeight: '700', color, marginTop: 10 * scale, marginBottom: 4 * scale },
-    list: { fontSize, color, lineHeight: 26 * scale, bulletColor: color, markerColor: color, gapWidth: 10 },
-    link: { color, underline: true },
+    list: { fontSize, color, lineHeight: 26 * scale, bulletColor: tokenColor, markerColor: tokenColor, gapWidth: 10 },
+    link: { color: tokenColor, underline: true },
     linkVariants: {
       '^mention:': { color: tokenColor, underline: false, fontWeight: 'bold' },
       '^command:': { color: tokenColor, underline: false, fontWeight: 'bold' },
     },
-    code: { fontSize: 15 * scale, color, backgroundColor: withAlpha(color, 0.12) },
+    code: { fontSize: 15 * scale, color: tokenColor, backgroundColor: withAlpha(tokenColor, 0.10) },
     codeBlock: {
       fontSize: 15 * scale,
       lineHeight: 22 * scale,

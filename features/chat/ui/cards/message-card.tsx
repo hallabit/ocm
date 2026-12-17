@@ -73,8 +73,13 @@ function TranscriptMessageImpl({
               : {
                   backgroundColor: isUser ? palette.bubbleUser : palette.background,
                   borderColor: copied ? palette.tint : isUser ? palette.bubbleUser : palette.background,
+                  // Assistant turns carry a thin accent rail so every reply has a visual anchor.
+                  ...(!isUser ? { borderLeftWidth: 3, borderLeftColor: palette.tint, paddingLeft: 12 } : {}),
                 }, copied && !flat ? styles.messageBubbleCopied : null]}><View className={cn(stylesClasses.messageMeta)}>
-            <Text className={cn(stylesClasses.messageMetaAuthor)} style={{ color: metaColor }} variant="description">{isUser ? t('chat:cards.you') : t('chat:cards.opencode')}</Text>
+            <View className={cn(stylesClasses.messageMetaAuthorRow)}>
+              {!isUser ? <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: palette.tint }} /> : null}
+              <Text className={cn(stylesClasses.messageMetaAuthor)} style={{ color: isUser ? metaColor : palette.tint }} variant="description">{isUser ? t('chat:cards.you') : t('chat:cards.opencode')}</Text>
+            </View>
 
           </View>{entry.quotes?.length ? <QuoteStrip quotes={entry.quotes} testID={`message-quotes-${entry.id}`} /> : null}{attachments.length > 0 ? <AttachmentStrip attachments={attachments} /> : null}{entry.text ? (
             <MarkdownText
@@ -156,6 +161,7 @@ const stylesClasses = {
   "messageTouchable": "self-stretch rounded-[14px]",
   "messageBubble": "rounded-[14px] border px-2.5 py-2 gap-1.5 self-stretch min-w-0 overflow-hidden",
   "messageMeta": "flex-row justify-between items-center gap-2",
+  "messageMetaAuthorRow": "flex-row items-center gap-1.5",
   "messageMetaAuthor": "shrink min-w-0",
   "messageMetaRight": "flex-row flex-wrap justify-end items-center shrink min-w-0 gap-0.5",
   "messageActionButton": "m-0",
