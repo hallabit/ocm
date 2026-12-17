@@ -8,9 +8,12 @@ import { ListRow } from '@/shared/ui/list-row';
 import { OverlaySheet } from '@/shared/ui/overlay-sheet';
 import { withAlpha } from '@/shared/ui/theme/color';
 import Constants from 'expo-constants';
-import { Suspense, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Keyboard, Platform, useWindowDimensions, View, type GestureResponderEvent } from 'react-native';
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+
+import { ImpactFeedbackStyle, impactAsync, selectionAsync } from '@/shared/platform/haptics';
 
 import { Colors } from '@/shared/ui/theme/theme';
 
@@ -174,11 +177,20 @@ export function ChatComposer({
   // floor height with an explicit height instead of min/max bounds.
   const inputSizingStyle = Platform.OS === 'ios'
     ? draft ? { minHeight: minInputHeight, maxHeight: maxInputHeight } : { height: minInputHeight }
-    : { height: displayedInputHeight };
+    : { height: '100%' as const };
   function updateInputHeight(height: number) {
     const nextHeight = Math.min(maxInputHeight, Math.max(minInputHeight, Math.ceil(height)));
     setInputHeight((current) => (current === nextHeight ? current : nextHeight));
   }
+
+  // Glide the input box between measured heights instead of snapping: the jump
+  // was the composer's most crude motion. UI-thread timing keeps the animation
+  // off the JS thread the content-size callbacks already stress.
+  const inputHeightAnim = useSharedValue(displayedInputHeight);
+  useEffect(() => {
+    inputHeightAnim.value = withTiming(displayedInputHeight, { duration: 140, easing: Easing.out(Easing.quad) });
+  }, [displayedInputHeight, inputHeightAnim]);
+  const inputWrapStyle = useAnimatedStyle(() => ({ height: Platform.OS === 'android' ? inputHeightAnim.value : undefined }), [inputHeightAnim]);
 
   const modelPicker = (
     <ModelPicker
@@ -240,6 +252,7 @@ export function ChatComposer({
           <Badge className={cn(stylesClasses.voiceStatusChip)} style={[{ backgroundColor: withAlpha(palette.tint, 0x14 / 255) }]} variant="secondary"><Icon name={"microphone"} size={18} /><Text>{conversation.active ? t('chat:composer.conversationActive') : t('chat:composer.listening')}</Text></Badge>
         </View>
       ) : null}<View testID="chat-composer-card" className={cn(stylesClasses.composerCard, "bg-surface-alt")}>
+        <Animated.View style={inputWrapStyle}>
         <ChatPromptInput
           editable={!isSpeechInputListening}
           focusRequest={focusRequest}
@@ -257,18 +270,23 @@ export function ChatComposer({
           tint={palette.tint}
           value={draft}
         />
+        </Animated.View>
         {fontScale > 1.3 ? <View>{modelPicker}</View> : null}
         <View className={cn(stylesClasses.composerToolbar)}>
           <Button testID="chat-attach-button" accessibilityLabel={t('chat:composer.attachFiles')} onPress={openAttachmentSources} variant="ghost" size="icon" className={cn(stylesClasses.composerActionButton, "bg-transparent")} ><Icon name={"plus"} size={24} color={palette.text} /></Button>
           {autoApproveAvailable ? (
-            <Button testID="chat-approve-button" accessibilityLabel={`${t('chat:composer.approvals')}: ${chatPreferences.autoApprove ? t('chat:composer.autoApproveEnabled') : t('chat:composer.askPermission')}`} accessibilityState={{ checked: chatPreferences.autoApprove }} onPress={onToggleAutoApprove} variant="ghost" size="icon" className={cn(stylesClasses.composerActionButton, "bg-transparent")} ><Icon name={getAutoApproveIcon(chatPreferences.autoApprove)} size={22} color={palette.text} /></Button>
+            <Button testID="chat-approve-button" accessibilityLabel={`${t('chat:composer.approvals')}: ${chatPreferences.autoApprove ? t('chat:composer.autoApproveEnabled') : t('chat:composer.askPermission')}`} accessibilityState={{ checked: chatPreferences.autoApprove }} onPress={() => { void selectionAsync().catch(() => undefined); onToggleAutoApprove(); }} variant="ghost" size="icon" className={cn(stylesClasses.composerActionButton, "bg-transparent")} ><Icon name={getAutoApproveIcon(chatPreferences.autoApprove)} size={22} color={palette.text} /></Button>
           ) : null}
           <Button testID="chat-agent-button" accessibilityLabel={`${t('chat:composer.agent')}: ${selectedAgentLabel}`} onPress={() => { Keyboard.dismiss(); setAgentPickerVisible(true); }} variant="ghost" size="icon" className={cn(stylesClasses.composerActionButton, "bg-transparent")} ><Icon name={selectedAgent === 'build' ? 'hammer-wrench' : selectedAgent === 'plan' ? 'clipboard-text-outline' : 'robot-outline'} size={22} color={palette.text} /></Button>
           <View className={cn(stylesClasses.composerModelSummary)}>
             {fontScale <= 1.3 ? modelPicker : null}
           </View>
           <Button testID="chat-secondary-button" accessibilityLabel={t(isSpeechInputListening ? 'chat:composer.stopDictation' : 'chat:composer.startDictation')} accessibilityState={{ busy: isSpeechInputStarting }} disabled={conversation.active || isSpeechInputStarting || connectionStatus !== 'connected' || (!isSpeechInputListening && !isSpeechInputAvailable)} onPress={onToggleRecording} variant="ghost" size="icon" className={cn(stylesClasses.composerActionButton, "bg-transparent")} >{isSpeechInputStarting ? <Spinner size="small" /> : <Icon name={isSpeechInputListening ? 'microphone-off' : 'microphone-outline'} size={24} color={palette.muted} />}</Button>
-          <Button testID="chat-primary-button" accessibilityLabel={t(primaryAction === 'voice' ? (conversation.active ? 'chat:header.stopConversationMode' : 'chat:header.startConversationMode') : primaryAction === 'send' ? (shellMode ? 'chat:composer.runShell' : 'chat:composer.sendTask') : 'chat:composer.stopTask')} disabled={primaryDisabled} onPress={primaryAction === 'voice' ? onToggleConversationMode : onSend} variant="default" size="icon" className={cn(stylesClasses.composerPrimaryButton, "bg-foreground")} >{primaryAction === 'stop' && isStoppingSession ? <Spinner size="small" /> : <Icon name={primaryAction === 'voice' ? 'waveform' : primaryAction === 'send' ? (shellMode ? 'console-line' : 'arrow-up') : 'stop'} size={22} color={palette.surfaceAlt} />}</Button>
+          <Button testID="chat-primary-button" accessibilityLabel={t(primaryAction === 'voice' ? (conversation.active ? 'chat:header.stopConversationMode' : 'chat:header.startConversationMode') : primaryAction === 'send' ? (shellMode ? 'chat:composer.runShell' : 'chat:composer.sendTask') : 'chat:composer.stopTask')} disabled={primaryDisabled} onPress={() => {
+              if (primaryAction === 'voice') { onToggleConversationMode(); return; }
+              void impactAsync(ImpactFeedbackStyle.Light).catch(() => undefined);
+              onSend();
+            }} variant="default" size="icon" className={cn(stylesClasses.composerPrimaryButton, "bg-foreground")} >{primaryAction === 'stop' && isStoppingSession ? <Spinner size="small" /> : <Icon name={primaryAction === 'voice' ? 'waveform' : primaryAction === 'send' ? (shellMode ? 'console-line' : 'arrow-up') : 'stop'} size={22} color={palette.surfaceAlt} />}</Button>
         </View>
       </View>
       <AgentPicker

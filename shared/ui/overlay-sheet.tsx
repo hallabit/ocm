@@ -4,14 +4,16 @@ import { DialogFrame } from '@/shared/ui/dialog-frame';
 import { usePortalHost, useOverlayDismiss } from '@/shared/ui/portal';
 import { Icon } from '@/shared/ui/icon';
 import { Text } from '@/shared/ui/text';
-import { type ReactNode } from 'react';
+import { type ReactNode, useCallback, useEffect, useState } from 'react';
 import { useInteractionBlock, type InteractionBlock } from '@/shared/ui/hooks/use-interaction-block';
 import { useTranslation } from 'react-i18next';
 import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { GestureDetector } from 'react-native-gesture-handler';
 
-import Animated from 'react-native-reanimated';
+import Animated, { Easing, runOnJS, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { ImpactFeedbackStyle, impactAsync, selectionAsync } from '@/shared/platform/haptics';
 
 import { useDismissKeyboardOnOpen } from '@/shared/ui/hooks/use-dismiss-keyboard-on-open';
 import { getLanguageDirection } from '@/shared/i18n/languages';
@@ -43,14 +45,51 @@ export function OverlaySheet({ visible, title, onClose, children, headerAction, 
   const direction = getLanguageDirection(i18n.resolvedLanguage || i18n.language);
   const palette = usePalette();
   // Android back dismisses the open sheet instead of navigating the screen behind it.
-  useOverlayDismiss(visible && dismissible, onClose);
+  // Dismissal routes through `requestClose`, defined with the exit animation below.
   // A keyboard raised by the screen behind the sheet would cover it.
   useDismissKeyboardOnOpen(visible, dismissKeyboard);
+  // A committed swipe already animates the sheet off-screen; acknowledge it with
+  // a light tap and let the parent unmount immediately.
+  const handleSwipeDismissed = useCallback(() => {
+    void impactAsync(ImpactFeedbackStyle.Light).catch(() => undefined);
+    onClose();
+  }, [onClose]);
   const { pan, sheetStyle, backdropStyle, handleSheetLayout } = useSwipeDismiss({
     visible,
     enabled: dismissible,
-    onDismiss: onClose,
+    onDismiss: handleSwipeDismissed,
   });
+
+  // Enter/exit choreography. `enter` drives both the sheet rise and the backdrop
+  // fade so the sheet reads as one surface arriving, not two things popping in.
+  // A swipe-dismiss keeps its own drag-out animation and skips this exit.
+  const SHEET_ENTER_SLIDE = 72;
+  const enter = useSharedValue(1);
+  const [closing, setClosing] = useState(false);
+  const enterStyle = useAnimatedStyle(() => ({ transform: [{ translateY: (1 - enter.value) * SHEET_ENTER_SLIDE }] }), [enter]);
+  const backdropFadeStyle = useAnimatedStyle(() => ({ opacity: enter.value }), [enter]);
+
+  useEffect(() => {
+    if (!visible) {
+      setClosing(false);
+      return;
+    }
+    enter.value = 0;
+    enter.value = withTiming(1, { duration: 220, easing: Easing.out(Easing.cubic) });
+    void selectionAsync().catch(() => undefined);
+  }, [enter, visible]);
+
+  const requestClose = useCallback(() => {
+    if (!dismissible || closing) {
+      onClose();
+      return;
+    }
+    setClosing(true);
+    enter.value = withTiming(0, { duration: 180, easing: Easing.in(Easing.quad) }, (finished) => {
+      if (finished) runOnJS(onClose)();
+    });
+  }, [closing, dismissible, enter, onClose]);
+  useOverlayDismiss(visible && dismissible, requestClose);
 
   if (!visible) {
     return null;
@@ -63,12 +102,15 @@ export function OverlaySheet({ visible, title, onClose, children, headerAction, 
 
   const content = (
       <KeyboardAvoidingView behavior="padding" className={cn(stylesClasses.overlay)} style={[{ direction, paddingTop }]} testID={testID}>
-        {dismissible ? <Pressable accessibilityLabel={t('common:actions.closeWithName', { title })} onPress={onClose} style={StyleSheet.absoluteFill}>
-          <Animated.View style={[styles.backdrop, { backgroundColor: palette.backdrop }, backdropStyle]} />
-        </Pressable> : null}
+        {dismissible ? <Animated.View style={[StyleSheet.absoluteFill, backdropFadeStyle]} pointerEvents={closing ? 'none' : 'auto'}>
+          <Pressable accessibilityLabel={t('common:actions.closeWithName', { title })} onPress={requestClose} style={StyleSheet.absoluteFill}>
+            <Animated.View style={[styles.backdrop, { backgroundColor: palette.backdrop }, backdropStyle]} />
+          </Pressable>
+        </Animated.View> : null}
         {/* rn-primitives' Dialog.Content claims every touch start to protect an
             Overlay parent. Our backdrop is a sibling, so that claim only steals
             Android drags from lists inside the sheet. */}
+        <Animated.View style={[enterStyle, { flex: 1 }]} pointerEvents={closing ? 'none' : 'box-none'}>
         <DialogFrame asChild aria-describedby={undefined} onStartShouldSetResponder={() => false}><Animated.View
           testID={testID ? `${testID}-sheet` : undefined}
           accessibilityLabel={title}
@@ -82,7 +124,7 @@ export function OverlaySheet({ visible, title, onClose, children, headerAction, 
                 {compact ? (
                   <>
                     <View className={cn(stylesClasses.compactActions)}>
-                      {dismissible ? <Pressable accessibilityRole="button" accessibilityLabel={t('common:actions.close')} onPress={onClose} className={cn(stylesClasses.compactAction)}>
+                      {dismissible ? <Pressable accessibilityRole="button" accessibilityLabel={t('common:actions.close')} onPress={requestClose} className={cn(stylesClasses.compactAction)}>
                         <Icon size={22} color={palette.muted} name={"close"}></Icon>
                       </Pressable> : <View className={cn(stylesClasses.compactAction)} />}
                       {Array.from({ length: compactBalanceSlots }, (_, index) => <View key={`balance-${index}`} className={cn(stylesClasses.compactAction)} />)}
@@ -100,7 +142,7 @@ export function OverlaySheet({ visible, title, onClose, children, headerAction, 
                     <DialogPrimitive.Title asChild><Text className={cn("text-foreground")} variant="title">{title}</Text></DialogPrimitive.Title>
                     <View className={cn(stylesClasses.headerActions)}>
                       {headerAction}
-                      {dismissible ? <Pressable accessibilityRole="button" onPress={onClose} className={cn(stylesClasses.closeButton)}>
+                      {dismissible ? <Pressable accessibilityRole="button" onPress={requestClose} className={cn(stylesClasses.closeButton)}>
                         <Text className={cn("text-primary")}>{t('common:actions.close')}</Text>
                       </Pressable> : null}
                     </View>
@@ -113,9 +155,10 @@ export function OverlaySheet({ visible, title, onClose, children, headerAction, 
             {children}
           </ScrollView> : <View className={cn(stylesClasses.content, compact && stylesClasses.compactContent)} style={[{ ...(fitContent ? { flexShrink: 1 } : { flex: 1 }), minHeight: 0, paddingBottom: Math.max(insets.bottom, 24) }]}>{children}</View>}
         </Animated.View></DialogFrame>
+        </Animated.View>
       </KeyboardAvoidingView>
   );
-  return <DialogPrimitive.Root open={visible} onOpenChange={(open) => { if (!open && dismissible) onClose(); }}><DialogPrimitive.Portal hostName={portalHost}>
+  return <DialogPrimitive.Root open={visible} onOpenChange={(open) => { if (!open) requestClose(); }}><DialogPrimitive.Portal hostName={portalHost}>
     <>{content}</>
   </DialogPrimitive.Portal></DialogPrimitive.Root>;
 }

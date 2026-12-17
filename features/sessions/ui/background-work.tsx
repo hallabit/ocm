@@ -1,4 +1,5 @@
 import { UpdateBlockingSheet as OverlaySheet } from '@/features/updates/index';
+import { Skeleton } from '@/shared/ui/skeleton';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
@@ -80,7 +81,13 @@ export function BackgroundWorkSheet<T extends BackgroundJob>({ visible, jobs, be
       {errorLabel(cancelError) ? <Text className={cn("text-muted-foreground")} variant="label">{errorLabel(cancelError)}</Text> : null}
       {errorLabel(moveError) ? <Text className={cn("text-destructive")} variant="label">{errorLabel(moveError)}</Text> : null}
       {statusNote ? <Text className={cn("text-warning")} variant="description">{statusNote}</Text> : null}
-      {loading && !jobs.length ? <ActivityIndicator size="small" /> : null}
+      {loading && !jobs.length ? (
+        <View className="gap-2 px-3 py-2">
+          <Skeleton className="h-14" />
+          <Skeleton className="h-14" />
+          <Skeleton className="h-14 w-2/3" />
+        </View>
+      ) : null}
       {beforeJobs}
       {runningJobs.map(renderJob)}
       {recentJobs.length ? <>

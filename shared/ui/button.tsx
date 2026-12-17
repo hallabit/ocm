@@ -2,7 +2,7 @@
 import { TextClassContext } from '@/shared/ui/text';
 import { cn } from '@/shared/ui/cn';
 import { cva, type VariantProps } from 'class-variance-authority';
-import { Platform, Pressable } from 'react-native';
+import { Platform, Pressable, StyleSheet } from 'react-native';
 
 const buttonVariants = cva(
   cn(
@@ -93,17 +93,24 @@ type ButtonProps = React.ComponentProps<typeof Pressable> &
   React.RefAttributes<typeof Pressable> &
   VariantProps<typeof buttonVariants>;
 
-function Button({ className, variant, size, ...props }: ButtonProps) {
+function Button({ className, variant, size, style, ...props }: ButtonProps) {
   return (
     <TextClassContext.Provider value={buttonTextVariants({ variant, size })}>
       <Pressable
         className={cn(props.disabled && 'opacity-50', buttonVariants({ variant, size }), className)}
         role="button"
+        // Tactile press acknowledgement. The per-variant `active:` tints are
+        // near-invisible on dark palettes, so every button also dims while held.
+        style={({ pressed }) => [pressed && !props.disabled ? styles.pressed : null, style as object]}
         {...props}
       />
     </TextClassContext.Provider>
   );
 }
+
+const styles = StyleSheet.create({
+  pressed: { opacity: 0.7 },
+});
 
 export { Button, buttonTextVariants, buttonVariants };
 export type { ButtonProps };

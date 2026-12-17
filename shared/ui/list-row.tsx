@@ -1,5 +1,5 @@
 import type { ComponentProps, ReactNode } from 'react';
-import { Pressable, View, type StyleProp, type TextStyle } from 'react-native';
+import { Pressable, StyleSheet, View, type StyleProp, type TextStyle } from 'react-native';
 import { cn } from '@/shared/ui/cn';
 import { usePalette } from '@/shared/ui/theme/use-palette';
 import { Text } from '@/shared/ui/text';
@@ -11,7 +11,8 @@ export function ListRow({ title, description, left, right, titleStyle, descripti
 }) {
   const palette = usePalette();
   return <Pressable {...props} accessibilityRole={props.accessibilityRole ?? (props.onPress ? 'button' : undefined)}
-    className={cn("min-h-target flex-row items-center gap-3 px-3 py-3", className)} style={style}>
+    className={cn("min-h-target flex-row items-center gap-3 px-3 py-3", className)}
+    style={({ pressed }) => [pressed && props.onPress ? styles.pressed : null, style as object]}>
     {left?.({ color: palette.muted })}
     <View className="flex-1 min-w-0 gap-1">
       <Text style={titleStyle}>{title}</Text>
@@ -20,3 +21,7 @@ export function ListRow({ title, description, left, right, titleStyle, descripti
     {right?.({ color: palette.muted })}
   </Pressable>;
 }
+
+const styles = StyleSheet.create({
+  pressed: { opacity: 0.7 },
+});
