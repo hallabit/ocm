@@ -37,6 +37,9 @@ jobs:
       OPENCODE_BUILD_FLAVOR: foss
       EXPO_PUBLIC_FOSS: '1'
       EXPO_ANDROID_PACKAGE: app.getopencode.fdroid
+      # Gradle build cache: task outputs survive `expo prebuild --clean` because
+      # they live in the Gradle home (cached across runs), not in android/.
+      ORG_GRADLE_PROJECT_org.gradle.caching: 'true'
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -54,6 +57,14 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
+
+      - name: Restore Metro cache
+        uses: actions/cache@v4
+        with:
+          path: node_modules/.cache/metro
+          key: metro-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+          restore-keys: |
+            metro-${{ runner.os }}-
 
       - name: Typecheck
         run: npx tsc --noEmit
