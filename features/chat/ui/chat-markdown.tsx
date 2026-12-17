@@ -3,6 +3,7 @@ import { Linking } from 'react-native';
 import { EnrichedMarkdownText, type MarkdownStyle } from 'react-native-enriched-markdown';
 
 import type { CodePalette } from '@/shared/ui/theme/theme';
+import { withAlpha } from '@/shared/ui/theme/color';
 import { copyHaptic } from '@/shared/platform/haptics';
 import { accentTranscriptMarkdown } from '@/features/chat/model/composer-accent';
 
@@ -40,23 +41,25 @@ function MarkdownTextImpl({ text, color, fontSize, mutedColor, codePalette, toke
     copyHaptic();
   }, []);
   const markdownStyle = useMemo<MarkdownStyle>(() => ({
-    paragraph: { fontSize, color, lineHeight: 26 * scale },
-    h1: { fontSize: 24 * scale, fontWeight: '700', color },
-    h2: { fontSize: 18 * scale, fontWeight: '700', color },
-    h3: { fontSize: 16 * scale, fontWeight: '700', color },
-    h4: { fontSize: 15 * scale, fontWeight: '700', color },
-    h5: { fontSize: 14 * scale, fontWeight: '700', color },
-    h6: { fontSize: 13 * scale, fontWeight: '700', color },
+    // Breathing room: paragraphs and headings previously collided, which read as
+    // a wall. Tints derive from the text color so they adapt light/dark.
+    paragraph: { fontSize, color, lineHeight: 26 * scale, marginBottom: 10 * scale },
+    h1: { fontSize: 24 * scale, fontWeight: '700', color, marginTop: 16 * scale, marginBottom: 6 * scale },
+    h2: { fontSize: 18 * scale, fontWeight: '700', color, marginTop: 14 * scale, marginBottom: 6 * scale },
+    h3: { fontSize: 16 * scale, fontWeight: '700', color, marginTop: 12 * scale, marginBottom: 4 * scale },
+    h4: { fontSize: 15 * scale, fontWeight: '700', color, marginTop: 12 * scale, marginBottom: 4 * scale },
+    h5: { fontSize: 14 * scale, fontWeight: '700', color, marginTop: 10 * scale, marginBottom: 4 * scale },
+    h6: { fontSize: 13 * scale, fontWeight: '700', color, marginTop: 10 * scale, marginBottom: 4 * scale },
     list: { fontSize, color, lineHeight: 26 * scale, bulletColor: color, markerColor: color, gapWidth: 10 },
     link: { color, underline: true },
     linkVariants: {
       '^mention:': { color: tokenColor, underline: false, fontWeight: 'bold' },
       '^command:': { color: tokenColor, underline: false, fontWeight: 'bold' },
     },
-    code: { fontSize: 15 * scale, color, backgroundColor: 'rgba(0,0,0,0.08)' },
+    code: { fontSize: 15 * scale, color, backgroundColor: withAlpha(color, 0.12) },
     codeBlock: {
       fontSize: 15 * scale,
-      lineHeight: 18 * scale,
+      lineHeight: 22 * scale,
       color,
       backgroundColor: codePalette.background,
       borderColor: codePalette.border,
@@ -77,10 +80,10 @@ function MarkdownTextImpl({ text, color, fontSize, mutedColor, codePalette, toke
       color,
       borderColor: mutedColor,
       borderRadius: 8,
-      headerBackgroundColor: 'rgba(0,0,0,0.08)',
+      headerBackgroundColor: withAlpha(color, 0.12),
       headerTextColor: color,
       rowEvenBackgroundColor: 'transparent',
-      rowOddBackgroundColor: 'rgba(0,0,0,0.04)',
+      rowOddBackgroundColor: withAlpha(color, 0.05),
       cellPaddingHorizontal: 8,
       cellPaddingVertical: 6,
     },
