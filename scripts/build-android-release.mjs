@@ -259,6 +259,13 @@ if (detectedStoreType === 'pkcs12') {
 // produces both the AAB and APK in one Gradle invocation.
 const gradleTasks = isFossVariant ? ['assembleRelease'] : ['bundleRelease', 'assembleRelease'];
 
+// FOSS links expo-camera for pairing-QR preview but must not ship Google's
+// proprietary barcode scanner. expo.camera.barcode-scanner-enabled=false makes
+// its play-services-code-scanner / ML Kit deps compileOnly (compiled, not
+// packaged), so the release dex stays free of them. QR decoding happens in JS
+// with zxing-wasm instead. See scripts/foss-prepare.mjs.
+const fossGradleProps = isFossVariant ? ['-Pexpo.camera.barcode-scanner-enabled=false'] : [];
+
 // Pass signing props to Gradle via gradle.properties. The Android Gradle Plugin
 // picks up `android.injected.signing.*` during non-interactive builds.
 writeSigningProperties({
@@ -274,6 +281,7 @@ run('./gradlew', [
   // ARM64-only is a product decision. There is no per-build ABI override:
   // Play, FOSS and local release builds all produce the same ABI.
   '-PreactNativeArchitectures=arm64-v8a',
+  ...fossGradleProps,
 ], {
   cwd: androidDir,
   env: buildEnv,

@@ -76,8 +76,10 @@ const buildPropertiesPlugin: [string, {
   },
 ];
 
-// The F-Droid/FOSS build drops the proprietary expo-camera (ML Kit barcode
-// scanning) and expo-iap (Google Play Billing) plugins. Typed constants keep
+// The F-Droid/FOSS build drops the proprietary expo-iap (Google Play Billing)
+// plugin. expo-camera is now kept so the FOSS build can scan pairing QR codes;
+// its Google ML Kit barcode scanner is disabled at Gradle time and QR decoding
+// runs in JS via zxing-wasm (see scripts/foss-prepare.mjs). Typed constants keep
 // the tuple shape so `plugins` stays assignable to ExpoConfig.
 type PluginList = NonNullable<ExpoConfig['plugins']>;
 // Both camera plugins write the same usage string; one constant means whichever
@@ -159,7 +161,7 @@ const config: ExpoConfig = {
       },
     ],
     ...imagePickerPlugin,
-    ...(isFossVariant ? [] : cameraPlugin),
+    ...cameraPlugin,
     [
       // Exposes the shipped app languages to the OS so iOS/Android surface the
       // correct per-app language choices. Extend both lists with every language

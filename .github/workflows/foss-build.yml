@@ -77,6 +77,38 @@ jobs:
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
 
+      - name: FOSS dex check (no proprietary Google scanner/billing)
+        run: |
+          set -euo pipefail
+          APK=android/app/build/outputs/apk/release/app-release.apk
+          python3 - "$APK" <<'PY'
+          import sys, zipfile
+          apk = sys.argv[1]
+          needles = [
+              b'com/android/billingclient',
+              b'com/google/mlkit',
+              b'com/android/installreferrer',
+              b'play-services-code-scanner',
+              b'com/google/android/play/core/appupdate',
+              b'com/google/android/play/core/install',
+          ]
+          z = zipfile.ZipFile(apk)
+          dexes = [n for n in z.namelist() if n.startswith('classes') and n.endswith('.dex')]
+          if not dexes:
+              print('FAIL: no classes.dex entries found'); sys.exit(1)
+          bad = []
+          for name in dexes:
+              data = z.read(name)
+              for needle in needles:
+                  if needle in data:
+                      bad.append((name, needle.decode()))
+          if bad:
+              for name, needle in bad:
+                  print(f'FAIL: {name} contains {needle}')
+              sys.exit(1)
+          print(f'PASS: {len(dexes)} dex file(s) free of proprietary Google scanner/billing/install-referrer strings')
+          PY
+
       - name: Stage artifact
         run: |
           set -euo pipefail

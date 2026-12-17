@@ -4,8 +4,12 @@
 // (FOSS flavor) and the fdroiddata recipe so both apply the same patches.
 //
 // Patches:
-//   1. package.json   -> exclude the native expo-iap / expo-camera /
-//      expo-store-review / expo-in-app-updates / Sherpa ONNX modules
+//   1. package.json   -> exclude the native expo-iap / expo-store-review /
+//      expo-in-app-updates / Sherpa ONNX modules. expo-camera is now LINKED so
+//      the FOSS build can scan pairing QR codes; its proprietary Google ML Kit
+//      barcode scanner is disabled at Gradle time
+//      (expo.camera.barcode-scanner-enabled=false) and QR decoding is done in
+//      JS with zxing-wasm instead (see scripts/build-android-release.mjs).
 //   2. expo-notifications -> drop proprietary firebase-messaging, compile
 //      against F-Droid's firebase-stubs instead (local notifications only)
 //   3. expo-application -> drop the proprietary com.android.installreferrer
@@ -30,7 +34,7 @@ function patchAutolinking(repoRoot) {
   pkg.expo = { ...(pkg.expo ?? {}) };
   pkg.expo.autolinking = { ...(pkg.expo.autolinking ?? {}) };
   pkg.expo.autolinking.exclude = [
-    ...new Set([...(pkg.expo.autolinking.exclude ?? []), 'expo-iap', 'expo-camera', 'expo-store-review', 'expo-in-app-updates', '@siteed/sherpa-onnx.rn']),
+    ...new Set([...(pkg.expo.autolinking.exclude ?? []), 'expo-iap', 'expo-store-review', 'expo-in-app-updates', '@siteed/sherpa-onnx.rn']),
   ];
   pkg.expo.autolinking.android = { ...(pkg.expo.autolinking.android ?? {}) };
   pkg.expo.autolinking.android.buildFromSource = [...new Set([...(pkg.expo.autolinking.android.buildFromSource ?? []), 'expo-application', 'expo-notifications'])];
