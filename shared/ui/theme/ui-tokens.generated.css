@@ -59,19 +59,19 @@
       --color-on-bubble-assistant: #182320;
     }
     @variant dark {
-      --color-background: #101010;
+      --color-background: #000000;
       --color-foreground: #F5F5F5;
-      --color-card: #171717;
+      --color-card: #0A0A0A;
       --color-card-foreground: #F5F5F5;
-      --color-popover: #171717;
+      --color-popover: #0A0A0A;
       --color-popover-foreground: #F5F5F5;
       --color-primary: #7AE7C0;
       --color-primary-foreground: #08110F;
-      --color-secondary: #252525;
+      --color-secondary: #141414;
       --color-secondary-foreground: #F5F5F5;
-      --color-muted: #252525;
+      --color-muted: #141414;
       --color-muted-foreground: #A3A3A8;
-      --color-accent: #252525;
+      --color-accent: #141414;
       --color-accent-foreground: #F5F5F5;
       --color-app-accent: #58D4AB;
       --color-destructive: #F08A8A;
@@ -79,13 +79,13 @@
       --color-border: #303030;
       --color-input: #303030;
       --color-ring: #7AE7C0;
-      --color-surface: #171717;
-      --color-surface-alt: #252525;
+      --color-surface: #0A0A0A;
+      --color-surface-alt: #141414;
       --color-success: #63D9B1;
       --color-warning: #E6B35A;
-      --color-bubble-user: #303030;
+      --color-bubble-user: #141414;
       --color-on-bubble-user: #F5F5F5;
-      --color-bubble-assistant: #101010;
+      --color-bubble-assistant: #0A0A0A;
       --color-on-bubble-assistant: #EAF3EF;
     }
     @variant ios {
