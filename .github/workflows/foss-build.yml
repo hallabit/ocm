@@ -1,0 +1,80 @@
+name: FOSS Build
+
+# Builds a sideloadable FOSS-flavor Android APK (package app.getopencode.fdroid),
+# signed with this repository's stable release keystore so future OTA updates
+# install cleanly over the first sideload. Android-only on purpose: no Play
+# Store, TestFlight, or macOS jobs, so it stays cheap on a private repo.
+#
+# Trigger: push a `foss-v*` tag, or run manually from the Actions tab.
+#
+# Required repository secrets (Settings > Secrets and variables > Actions):
+#   ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD,
+#   ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'foss-v*'
+
+concurrency:
+  group: foss-build
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  CI: 'true'
+  EXPO_NO_TELEMETRY: '1'
+
+jobs:
+  foss:
+    name: foss-android
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      OPENCODE_BUILD_FLAVOR: foss
+      EXPO_PUBLIC_FOSS: '1'
+      EXPO_ANDROID_PACKAGE: app.getopencode.fdroid
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Setup Android release toolchain
+        uses: ./.github/actions/setup-android-release
+        with:
+          cache-read-only: 'true'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build FOSS Android release
+        run: npm run build:foss:android
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+
+      - name: Stage artifact
+        run: |
+          set -euo pipefail
+          mkdir -p release-artifacts
+          cp android/app/build/outputs/apk/release/app-release.apk release-artifacts/opencode-mobile-foss.apk
+          cd release-artifacts
+          sha256sum opencode-mobile-foss.apk > SHA256SUMS.txt
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: foss-apk
+          path: release-artifacts/
+          retention-days: 7
+          if-no-files-found: error
